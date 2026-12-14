@@ -1,0 +1,9 @@
+.git
+.venv
+openspec
+docs
+tests
+autotests
+*.xlsx
+*.docx
+__pycache__

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% set case = view.case %}
+{% set c = case.complaint %}
+{% block title %}Complaint {{ c.complaint_id }}{% endblock %}
+{% block content %}
+<h1>Complaint {{ c.complaint_id }}</h1>
+{% if message %}<p role="alert">{{ message }}</p>{% endif %}
+<h2>Complaint</h2>
+<dl>
+<dt>Received (UTC)</dt><dd>{{ c.received_time | utc_time }}</dd>
+<dt>Transaction id</dt><dd>{{ c.transaction_id or "-" }}</dd>
+<dt>Acquirer reference</dt><dd>{{ c.arn or "-" }}</dd>
+<dt>Purchase date</dt><dd>{{ c.purchase_date | utc_day }}</dd>
+<dt>Merchant</dt><dd>{{ c.merchant_name }}</dd>
+<dt>Card token</dt><dd>{{ c.card_token }}</dd>
+<dt>Disputed amount</dt><dd>{{ c.disputed.amount }} {{ c.disputed.currency }}</dd>
+<dt>Reason</dt><dd>{{ c.reason }}</dd>
+<dt>Notes</dt><dd>{{ c.notes or "-" }}</dd>
+</dl>
+<h2>Status</h2>
+<p>Outcome: {{ case.outcome.value }}</p>
+{% if case.reasons %}
+<p>Why it waits:</p>
+<ul>{% for reason in case.reasons %}<li>{{ reason.value }}</li>{% endfor %}</ul>
+{% endif %}
+{% if case.chargeback %}
+<p>Chargeback reference: {{ case.chargeback.reference }}; payment {{ case.chargeback.transaction_id }}; amount {{ case.chargeback.amount.amount }} {{ case.chargeback.amount.currency }}; initiated by {{ case.chargeback.initiated_by }}</p>
+{% endif %}
+{% if case.comment %}<p>Comment: {{ case.comment }}</p>{% endif %}
+{% if case.decided_at %}<p>Decided (UTC): {{ case.decided_at | utc_time }}</p>{% endif %}
+<h2>Payments</h2>
+{% for cand in view.candidates %}
+{% set p = cand.payment %}
+<section>
+<h3>Payment {{ p.transaction_id }}</h3>
+<dl>
+<dt>Order</dt><dd>{{ p.merchant_order_id }}</dd>
+<dt>Acquirer reference</dt><dd>{{ p.arn }}</dd>
+<dt>Time (UTC)</dt><dd>{{ p.transaction_time | utc_time }}</dd>
+<dt>Merchant</dt><dd>{{ p.merchant_name }}</dd>
+<dt>Card token</dt><dd>{{ p.card_token }}</dd>
+<dt>Card scheme</dt><dd>{{ p.card_scheme }}</dd>
+<dt>Cardholder</dt><dd>{{ p.cardholder.name }}, {{ p.cardholder.email }}, {{ p.cardholder.phone }}</dd>
+<dt>Amount</dt><dd>{{ p.amount.amount }} {{ p.amount.currency }}</dd>
+<dt>Status</dt><dd>{{ p.status.value }}</dd>
+<dt>Refunded</dt><dd>{{ p.refunded }}</dd>
+<dt>Charged back</dt><dd>{{ p.charged_back }}</dd>
+<dt>Remaining</dt><dd>{{ cand.remaining.amount }} {{ cand.remaining.currency }}</dd>
+</dl>
+{% if case.outcome.name == "WAITING" and cand.refusal %}<p>Cannot be charged back: {{ cand.refusal }}</p>{% endif %}
+</section>
+{% else %}
+<p>No payment was found for this complaint.</p>
+{% endfor %}
+{% if case.outcome.name == "WAITING" %}
+{% set offered = view.candidates | rejectattr("refusal") | list %}
+{% if offered %}
+<h2>Initiate a chargeback</h2>
+<form method="post" action="/complaints/{{ c.complaint_id | urlencode }}/chargeback">
+{% for cand in offered %}
+<p><label><input type="radio" name="transaction_id" value="{{ cand.payment.transaction_id }}"{% if view.candidates | length == 1 %} checked{% endif %}> {{ cand.payment.transaction_id }}</label></p>
+{% endfor %}
+<p><label>Amount ({{ offered[0].payment.amount.currency }}) <input name="amount" value="{% if view.candidates | length == 1 and offered | length == 1 and offered[0].default_amount is not none %}{{ offered[0].default_amount }}{% endif %}"></label></p>
+<p><button type="submit">Initiate chargeback</button></p>
+</form>
+{% endif %}
+<h2>Cancel</h2>
+<form method="post" action="/complaints/{{ c.complaint_id | urlencode }}/cancel">
+<p><label>Comment <textarea name="comment" maxlength="500" required></textarea></label></p>
+<p><button type="submit">Cancel complaint</button></p>
+</form>
+{% endif %}
+{% endblock %}

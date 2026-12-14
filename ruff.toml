@@ -1,0 +1,11 @@
+target-version = "py313"
+line-length = 100
+src = ["src", "tests"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "T20", "N", "SIM", "RUF", "ANN"]
+
+[lint.per-file-ignores]
+# pytest asserts are the test idiom; S101 flags production asserts only.
+"tests/*" = ["S101"]
+"autotests/*" = ["S101", "S603"]  # S603: ADR 0005, the harness starts containers with docker

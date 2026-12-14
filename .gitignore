@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+.coverage
+.audit-requirements.txt
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.env*

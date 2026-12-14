@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      PAYMENTS_FILE: /data/payments.xlsx
+      COMPLAINTS_FILE: /data/complaints.xlsx
+      NETWORK_REFUSAL_PERCENT: ${NETWORK_REFUSAL_PERCENT:-10}
+      NETWORK_SEED: ${NETWORK_SEED:-20261214}
+    volumes:
+      - ${PAYMENTS_PATH:-./PSP_Transactions.xlsx}:/data/payments.xlsx:ro
+      - ${COMPLAINTS_PATH:-./Fraud_Complaints.xlsx}:/data/complaints.xlsx:ro

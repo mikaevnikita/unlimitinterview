@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Processed complaints{% endblock %}
+{% block content %}
+<h1>Processed complaints</h1>
+{% if cases %}
+<table>
+<thead><tr><th>Complaint</th><th>Outcome</th><th>Payment</th><th>Amount</th><th>Currency</th><th>Reference</th><th>Comment</th><th>Decided (UTC)</th></tr></thead>
+<tbody>
+{% for case in cases %}
+<tr>
+<td><a href="/complaints/{{ case.complaint.complaint_id | urlencode }}">{{ case.complaint.complaint_id }}</a></td>
+<td>{{ case.outcome.value }}</td>
+<td>{{ case.chargeback.transaction_id if case.chargeback else "-" }}</td>
+<td>{{ case.chargeback.amount.amount if case.chargeback else "-" }}</td>
+<td>{{ case.chargeback.amount.currency if case.chargeback else "-" }}</td>
+<td>{{ case.chargeback.reference if case.chargeback else "-" }}</td>
+<td>{{ case.comment or "-" }}</td>
+<td>{{ case.decided_at | utc_time }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>No complaints have been processed.</p>
+{% endif %}
+{% endblock %}
