@@ -1,0 +1,26 @@
+[importlinter]
+root_package = chargebacks
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = Clean architecture: interface and infrastructure -> application -> domain
+type = layers
+layers =
+    chargebacks.main
+    chargebacks.interface | chargebacks.infrastructure
+    chargebacks.application
+    chargebacks.domain
+
+[importlinter:contract:pure-core]
+name = Domain and application import no framework or I/O library
+type = forbidden
+source_modules =
+    chargebacks.domain
+    chargebacks.application
+forbidden_modules =
+    fastapi
+    starlette
+    pydantic
+    jinja2
+    openpyxl
+    uvicorn

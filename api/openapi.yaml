@@ -1,0 +1,163 @@
+openapi: 3.1.0
+info:
+  title: Chargeback automation — operations pages
+  version: 0.2.0
+  description: >
+    Routes of the chargeback service. Pages are server-rendered HTML for the operations team;
+    decisions are HTML form posts that redirect back to the complaint page on success
+    (post/redirect/get) and re-render it with the message on refusal. See ADR 0003.
+servers:
+  - url: http://127.0.0.1:8000
+tags:
+  - name: pages
+  - name: decisions
+components:
+  parameters:
+    ComplaintId:
+      name: complaint_id
+      in: path
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 64}
+      example: FC-00025
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: Taken when it has 1–64 characters of [A-Za-z0-9._-]; otherwise generated.
+      schema: {type: string, maxLength: 64}
+  headers:
+    RequestId:
+      description: The request id used in this request's log lines.
+      schema: {type: string}
+  schemas:
+    ChargebackForm:
+      type: object
+      properties:
+        transaction_id:
+          type: string
+          description: The chosen candidate payment; may be empty (then refused with "choose a payment").
+          maxLength: 64
+        amount:
+          type: string
+          description: Positive decimal with at most two places, not above the remaining amount.
+          maxLength: 32
+          examples: ["188.41"]
+      required: [amount]
+    CancelForm:
+      type: object
+      properties:
+        comment:
+          type: string
+          description: 1–500 characters, not only spaces.
+          maxLength: 2000
+      required: [comment]
+  responses:
+    Page:
+      description: HTML page.
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/RequestId'}
+      content:
+        text/html:
+          schema: {type: string}
+    RedirectToComplaint:
+      description: Decision applied; redirect to the complaint page.
+      headers:
+        Location:
+          schema: {type: string}
+          description: /complaints/{complaint_id}
+        X-Request-ID: {$ref: '#/components/headers/RequestId'}
+    NotFound:
+      description: The complaint was not loaded; HTML page saying so.
+      content:
+        text/html:
+          schema: {type: string}
+    InputRefused:
+      description: The operator's input is refused; the complaint page re-rendered with the message, nothing changed.
+      content:
+        text/html:
+          schema: {type: string}
+    StateRefused:
+      description: >
+        Refused because of the state (already decided, payment declined or refunded,
+        nothing remains, network refused); the complaint page with the message.
+      content:
+        text/html:
+          schema: {type: string}
+    CrossSite:
+      description: A cross-site form post (Sec-Fetch-Site cross-site, or Origin not this host).
+      content:
+        text/html:
+          schema: {type: string}
+    TooLarge:
+      description: Request body above 16 KiB.
+      content:
+        text/html:
+          schema: {type: string}
+paths:
+  /:
+    get:
+      tags: [pages]
+      operationId: waitingTab
+      summary: Waiting tab — complaints waiting for review, oldest first.
+      parameters: [{$ref: '#/components/parameters/RequestId'}]
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+  /processed:
+    get:
+      tags: [pages]
+      operationId: processedTab
+      summary: Processed tab — complaints no longer waiting, most recent first.
+      parameters: [{$ref: '#/components/parameters/RequestId'}]
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+  /complaints/{complaint_id}:
+    get:
+      tags: [pages]
+      operationId: complaintPage
+      summary: One complaint with its reasons, candidate payments and actions.
+      parameters:
+        - {$ref: '#/components/parameters/ComplaintId'}
+        - {$ref: '#/components/parameters/RequestId'}
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /complaints/{complaint_id}/chargeback:
+    post:
+      tags: [decisions]
+      operationId: initiateChargeback
+      summary: Initiate a chargeback manually on a candidate payment.
+      parameters:
+        - {$ref: '#/components/parameters/ComplaintId'}
+        - {$ref: '#/components/parameters/RequestId'}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {$ref: '#/components/schemas/ChargebackForm'}
+      responses:
+        '303': {$ref: '#/components/responses/RedirectToComplaint'}
+        '403': {$ref: '#/components/responses/CrossSite'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateRefused'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/InputRefused'}
+  /complaints/{complaint_id}/cancel:
+    post:
+      tags: [decisions]
+      operationId: cancelComplaint
+      summary: Cancel a waiting complaint with a comment.
+      parameters:
+        - {$ref: '#/components/parameters/ComplaintId'}
+        - {$ref: '#/components/parameters/RequestId'}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {$ref: '#/components/schemas/CancelForm'}
+      responses:
+        '303': {$ref: '#/components/responses/RedirectToComplaint'}
+        '403': {$ref: '#/components/responses/CrossSite'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateRefused'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/InputRefused'}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Waiting complaints{% endblock %}
+{% block content %}
+<h1>Waiting complaints</h1>
+{% if cases %}
+<table>
+<thead><tr><th>Complaint</th><th>Merchant</th><th>Disputed</th><th>Received (UTC)</th><th>Why it waits</th></tr></thead>
+<tbody>
+{% for case in cases %}
+<tr>
+<td><a href="/complaints/{{ case.complaint.complaint_id | urlencode }}">{{ case.complaint.complaint_id }}</a></td>
+<td>{{ case.complaint.merchant_name }}</td>
+<td>{{ case.complaint.disputed.amount }} {{ case.complaint.disputed.currency }}</td>
+<td>{{ case.complaint.received_time | utc_time }}</td>
+<td>{% for reason in case.reasons %}{{ reason.value }}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p>No complaints are waiting.</p>
+{% endif %}
+{% endblock %}
